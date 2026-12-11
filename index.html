@@ -49,10 +49,15 @@
         <button data-tab="sync" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-medium transition">동기화</button>
       </nav>
 
-      <!-- Global Unit Quick Toggle -->
-      <div class="flex items-center bg-slate-100 rounded-lg p-0.5 shrink-0" role="group" aria-label="기본 단위">
-        <button id="unitBtnKg" class="px-2.5 py-1 text-xs font-semibold rounded-md transition">kg</button>
-        <button id="unitBtnLbs" class="px-2.5 py-1 text-xs font-semibold rounded-md transition">lbs</button>
+      <!-- Global Unit Quick Toggle + 1:1 Map Button -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex items-center bg-slate-100 rounded-lg p-0.5" role="group" aria-label="기본 단위">
+          <button id="unitBtnKg" class="px-2.5 py-1 text-xs font-semibold rounded-md transition">kg</button>
+          <button id="unitBtnLbs" class="px-2.5 py-1 text-xs font-semibold rounded-md transition">lbs</button>
+        </div>
+        <button id="btnOpenUnitMapFromHeader" class="p-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 text-slate-600 hover:text-teal-700 transition" title="kg ↔ lbs 1:1 변환표">
+          <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+        </button>
       </div>
     </div>
   </header>
@@ -326,6 +331,28 @@
           <button id="btnSaveSnapshotNow" class="px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-semibold shrink-0">지금 스냅샷</button>
         </div>
         <div id="hlSnapshotList" class="space-y-1.5 max-h-52 overflow-y-auto"></div>
+      </div>
+
+      <!-- kg <-> lbs 1:1 Unit Mapping Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold text-slate-900">kg ↔ lbs 통상 1:1 변환표</h3>
+          <p id="settingsUnitMapSummary" class="text-xs text-slate-500 mt-0.5">헬스장 통상 1:1 무게 기준 적용 중 · 필요한 수치만 개별 수정 가능</p>
+        </div>
+        <button id="btnOpenUnitMapFromSettings" class="px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-semibold shrink-0 transition">
+          변환표 · 수정
+        </button>
+      </div>
+
+      <!-- Text / Notepad Import Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold text-slate-900">메모장(.txt) 운동기록 불러오기</h3>
+          <p class="text-xs text-slate-500 mt-0.5">기존 메모장 기록을 텍스트 파일이나 붙여넣기로 자동 반영합니다. (AI 변환 프롬프트 제공)</p>
+        </div>
+        <button id="btnOpenTextImportFromSettings" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold shrink-0 transition">
+          불러오기
+        </button>
       </div>
 
       <!-- AI Analysis Export Card -->
@@ -640,6 +667,121 @@
     </div>
   </div>
 
+  <!-- MODAL: kg <-> lbs 1:1 Unit Mapping & Quick Converter -->
+  <div id="modalUnitMap" class="fixed inset-0 z-50 hidden bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md max-h-[88vh] flex flex-col shadow-xl">
+      <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">kg ↔ lbs 통상 1:1 변환표</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">소수점 대신 헬스장 통상 1:1 수치로 변환하며 개별 수정할 수 있습니다.</p>
+        </div>
+        <button data-close="modalUnitMap" class="p-1 text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="p-4 space-y-3 overflow-y-auto flex-1">
+        <!-- Quick 1:1 Converter -->
+        <div class="rounded-xl bg-teal-50/70 border border-teal-200 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-teal-900">빠른 1:1 변환</span>
+            <span id="unitQuickBadge" class="text-[11px] font-medium text-teal-700">숫자를 입력하면 자동 변환됩니다</span>
+          </div>
+          <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <div class="relative">
+              <input id="quickConvKg" type="number" step="0.5" placeholder="60" class="w-full pl-3 pr-9 py-2 text-sm font-semibold rounded-xl border border-teal-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">kg</span>
+            </div>
+            <i data-lucide="arrow-left-right" class="w-4 h-4 text-teal-600"></i>
+            <div class="relative">
+              <input id="quickConvLbs" type="number" step="1" placeholder="135" class="w-full pl-3 pr-9 py-2 text-sm font-semibold rounded-xl border border-teal-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">lbs</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Add Custom Pair -->
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+          <p class="text-xs font-semibold text-slate-700">새 1:1 매칭 추가</p>
+          <div class="flex items-center gap-2">
+            <input id="newPairKg" type="number" step="0.5" placeholder="kg (예: 32)" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white" />
+            <span class="text-xs text-slate-400 font-bold">↔</span>
+            <input id="newPairLbs" type="number" step="1" placeholder="lbs (예: 70)" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white" />
+            <button id="btnAddUnitPair" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold shrink-0 transition">추가</button>
+          </div>
+        </div>
+
+        <!-- Editable Mapping Table -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-semibold text-slate-700">매칭표 (원하는 행만 직접 수정 후 저장)</p>
+            <button id="btnResetAllUnitMap" class="text-[11px] font-semibold text-slate-500 hover:text-red-600 transition">전체 기본값 복원</button>
+          </div>
+          <div id="unitMapList" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <div class="p-3 border-t border-slate-100 flex justify-end">
+        <button data-close="modalUnitMap" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Notepad / Text Workout Import -->
+  <div id="modalTextImport" class="fixed inset-0 z-50 hidden bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-xl">
+      <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">메모장(.txt) 운동기록 불러오기</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">기존 메모장 기록을 AI 프롬프트로 정리한 뒤 불러오면 자동으로 반영됩니다.</p>
+        </div>
+        <button data-close="modalTextImport" class="p-1 text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="p-4 space-y-3 overflow-y-auto flex-1">
+        <!-- AI Conversion Prompt Helper -->
+        <div class="rounded-xl bg-teal-50/70 border border-teal-200 p-3 space-y-2">
+          <p class="text-xs font-bold text-teal-900">1단계 · 메모장 기록을 앱 양식으로 변환하기</p>
+          <p class="text-[11px] text-teal-800 leading-relaxed">아래 프롬프트를 복사해 Gemini·ChatGPT 등에 기존 메모장 내용과 함께 붙여넣으면, 이 앱이 바로 읽을 수 있는 형식으로 변환해 줍니다.</p>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnCopyImportPrompt" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition">AI 변환 프롬프트 복사</button>
+            <button id="btnFillImportSample" class="px-3 py-1.5 rounded-lg bg-white hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-semibold transition">예시 양식 넣기</button>
+          </div>
+        </div>
+
+        <!-- File Upload or Paste -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-bold text-slate-800">2단계 · .txt 파일 선택 또는 직접 붙여넣기</p>
+            <label class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold cursor-pointer transition">
+              <span>.txt 파일 불러오기</span>
+              <input id="inputImportTxtFile" type="file" accept=".txt,.md,text/plain" class="hidden" />
+            </label>
+          </div>
+          <textarea id="textImportInput" rows="7" placeholder="=== 2026-08-12 | 헬스장명 | 오늘 메모 ===&#10;- 벤치프레스 [가슴]: 60kg×10, 70kg×8 실패&#10;- 렛풀다운 [등]: 110lbs×12, 120lbs×10" class="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+        </div>
+
+        <!-- Duplicate Mode -->
+        <div class="flex flex-wrap items-center gap-3 text-xs text-slate-700">
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="radio" name="textImportMode" value="APPEND" checked class="accent-teal-700" />
+            <span>기존 기록 유지하고 추가</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="radio" name="textImportMode" value="REPLACE_DATE" class="accent-teal-700" />
+            <span>같은 날짜 기록 덮어쓰기</span>
+          </label>
+        </div>
+
+        <!-- Preview Result -->
+        <div id="textImportPreviewBox" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1.5 text-xs"></div>
+      </div>
+
+      <div class="p-4 border-t border-slate-100 flex gap-2">
+        <button id="btnPreviewTextImport" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition">미리보기 분석</button>
+        <button id="btnApplyTextImport" disabled class="flex-1 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold transition">기록 반영하기</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: Sync Conflict Resolution -->
   <div id="modalConflict" class="fixed inset-0 z-50 hidden bg-slate-900/50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl w-full max-w-md shadow-xl p-4 space-y-3">
@@ -882,9 +1024,48 @@
       function uid(prefix) {
         return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
       }
-      function convertWeight(val, fromUnit, toUnit) {
+      const DEFAULT_UNIT_MAP = [
+        { id: 'u1', kg: 2.5, lbs: 5 }, { id: 'u2', kg: 5, lbs: 10 }, { id: 'u3', kg: 7.5, lbs: 15 },
+        { id: 'u4', kg: 10, lbs: 20 }, { id: 'u5', kg: 12.5, lbs: 25 }, { id: 'u6', kg: 15, lbs: 35 },
+        { id: 'u7', kg: 17.5, lbs: 40 }, { id: 'u8', kg: 20, lbs: 45 }, { id: 'u9', kg: 22.5, lbs: 50 },
+        { id: 'u10', kg: 25, lbs: 55 }, { id: 'u11', kg: 30, lbs: 65 }, { id: 'u12', kg: 35, lbs: 75 },
+        { id: 'u13', kg: 40, lbs: 90 }, { id: 'u14', kg: 45, lbs: 100 }, { id: 'u15', kg: 50, lbs: 110 },
+        { id: 'u16', kg: 55, lbs: 120 }, { id: 'u17', kg: 60, lbs: 135 }, { id: 'u18', kg: 65, lbs: 145 },
+        { id: 'u19', kg: 70, lbs: 155 }, { id: 'u20', kg: 75, lbs: 165 }, { id: 'u21', kg: 80, lbs: 175 },
+        { id: 'u22', kg: 85, lbs: 185 }, { id: 'u23', kg: 90, lbs: 200 }, { id: 'u24', kg: 95, lbs: 210 },
+        { id: 'u25', kg: 100, lbs: 225 }, { id: 'u26', kg: 110, lbs: 245 }, { id: 'u27', kg: 120, lbs: 265 },
+        { id: 'u28', kg: 130, lbs: 285 }, { id: 'u29', kg: 140, lbs: 315 }, { id: 'u30', kg: 150, lbs: 330 },
+        { id: 'u31', kg: 160, lbs: 355 }, { id: 'u32', kg: 180, lbs: 405 }, { id: 'u33', kg: 200, lbs: 440 }
+      ];
+      function getUnitMapPairs() {
+        const overrides = (state.settings && state.settings.unitMapOverrides) || {};
+        const custom = (state.settings && state.settings.customUnitPairs) || [];
+        const base = DEFAULT_UNIT_MAP.map(p => {
+          const ov = overrides[p.id];
+          return ov ? { id: p.id, kg: Number(ov.kg), lbs: Number(ov.lbs), isDefault: true, isModified: true } : { ...p, isDefault: true, isModified: false };
+        });
+        const extra = custom.map(p => ({ id: p.id, kg: Number(p.kg), lbs: Number(p.lbs), isDefault: false, isModified: true }));
+        return [...base, ...extra].sort((a, b) => a.kg - b.kg);
+      }
+      function convertWeightWithMeta(val, fromUnit, toUnit) {
+        if (!val || fromUnit === toUnit) return { value: val || 0, matched: true };
+        const pairs = getUnitMapPairs();
+        if (fromUnit === 'KG' && toUnit === 'LBS') {
+          const hit = pairs.find(p => Math.abs(p.kg - val) < 0.01);
+          if (hit) return { value: hit.lbs, matched: true };
+          return { value: Math.round(val / LBS_TO_KG), matched: false };
+        }
+        if (fromUnit === 'LBS' && toUnit === 'KG') {
+          const hit = pairs.find(p => Math.abs(p.lbs - val) < 0.01);
+          if (hit) return { value: hit.kg, matched: true };
+          return { value: Math.round((val * LBS_TO_KG) * 2) / 2, matched: false };
+        }
+        return { value: val, matched: false };
+      }
+      function convertWeight(val, fromUnit, toUnit, exact = false) {
         if (!val || fromUnit === toUnit) return val || 0;
-        return toUnit === 'KG' ? val * LBS_TO_KG : val / LBS_TO_KG;
+        if (exact) return toUnit === 'KG' ? val * LBS_TO_KG : val / LBS_TO_KG;
+        return convertWeightWithMeta(val, fromUnit, toUnit).value;
       }
       function fmtNum(v) {
         const n = Number(v) || 0;
@@ -1410,7 +1591,7 @@
         const latestBmi = activeBodyMetrics()[0];
         const unit = state.settings.displayUnit;
         document.getElementById('settingsBmiSummary').textContent = latestBmi
-          ? `최근: ${fmtNum(latestBmi.heightCm)}cm / ${fmtNum(convertWeight(latestBmi.weightKg, 'KG', unit))}${unit.toLowerCase()} · BMI ${latestBmi.bmi.toFixed(1)} (${getBmiInfo(latestBmi.bmi).label})`
+          ? `최근: ${fmtNum(latestBmi.heightCm)}cm / ${fmtNum(convertWeight(latestBmi.weightKg, 'KG', unit, true))}${unit.toLowerCase()} · BMI ${latestBmi.bmi.toFixed(1)} (${getBmiInfo(latestBmi.bmi).label})`
           : '키와 체중 입력 시 BMI와 저체중/정상/과체중/비만 자동 판정';
 
         document.getElementById('inputGoogleClientId').value = state.settings.googleClientId || '';
@@ -1587,7 +1768,7 @@
         bmiUnit = state.settings.displayUnit || 'KG';
         const latest = activeBodyMetrics()[0];
         document.getElementById('inputBmiHeight').value = latest ? latest.heightCm : '';
-        document.getElementById('inputBmiWeight').value = latest ? fmtNum(convertWeight(latest.weightKg, 'KG', bmiUnit)).replace(/,/g, '') : '';
+        document.getElementById('inputBmiWeight').value = latest ? fmtNum(convertWeight(latest.weightKg, 'KG', bmiUnit, true)).replace(/,/g, '') : '';
         document.getElementById('inputBmiMemo').value = '';
         updateBmiUnitPills();
         recalcBmiLive();
@@ -1603,7 +1784,7 @@
       function recalcBmiLive() {
         const h = parseFloat(document.getElementById('inputBmiHeight').value) || 0;
         const wRaw = parseFloat(document.getElementById('inputBmiWeight').value) || 0;
-        const wKg = convertWeight(wRaw, bmiUnit, 'KG');
+        const wKg = convertWeight(wRaw, bmiUnit, 'KG', true);
         const bmi = h > 0 && wKg > 0 ? wKg / ((h / 100) * (h / 100)) : 0;
         const info = getBmiInfo(bmi);
         document.getElementById('bmiValueReadout').textContent = bmi > 0 ? bmi.toFixed(1) : '-';
@@ -1628,7 +1809,7 @@
           return `
             <div class="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2 text-xs">
               <div>
-                <p class="font-semibold text-slate-800">${m.dateIso} · ${fmtNum(m.heightCm)}cm / ${fmtNum(convertWeight(m.weightKg, 'KG', bmiUnit))}${bmiUnit.toLowerCase()}</p>
+                <p class="font-semibold text-slate-800">${m.dateIso} · ${fmtNum(m.heightCm)}cm / ${fmtNum(convertWeight(m.weightKg, 'KG', bmiUnit, true))}${bmiUnit.toLowerCase()}</p>
                 <p class="text-[11px] text-slate-500">BMI ${m.bmi.toFixed(1)} (${info.label})${m.memo ? ' · ' + escapeHtml(m.memo) : ''}</p>
               </div>
               <button data-delete-bmi="${m.id}" class="p-1 text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
@@ -1691,9 +1872,13 @@
 
         if (choice === 'SMART_MERGE') {
           state = mergeStates(state, remoteData);
+          if (remoteData.unitMapOverrides) state.settings.unitMapOverrides = { ...(remoteData.unitMapOverrides || {}), ...(state.settings.unitMapOverrides || {}) };
+          if (remoteData.customUnitPairs && !(state.settings.customUnitPairs || []).length) state.settings.customUnitPairs = remoteData.customUnitPairs;
           showToast('로컬과 백업 데이터를 스마트 병합했습니다.');
         } else if (choice === 'USE_REMOTE') {
           state = { ...state, gyms: remoteData.gyms || [], exercises: remoteData.exercises || [], sessions: remoteData.sessions || [], sets: remoteData.sets || [], bodyMetrics: remoteData.bodyMetrics || [] };
+          if (remoteData.unitMapOverrides) state.settings.unitMapOverrides = remoteData.unitMapOverrides;
+          if (remoteData.customUnitPairs) state.settings.customUnitPairs = remoteData.customUnitPairs;
           showToast('외부 백업 데이터로 복원했습니다.');
         } else {
           showToast('내 기기 데이터를 유지했습니다.');
@@ -2058,7 +2243,7 @@ ${JSON.stringify(state)}
         const h = parseFloat(document.getElementById('inputBmiHeight').value) || 0;
         const wRaw = parseFloat(document.getElementById('inputBmiWeight').value) || 0;
         if (h <= 0 || wRaw <= 0) { showToast('키와 체중을 올바르게 입력해 주세요.'); return; }
-        const wKg = convertWeight(wRaw, bmiUnit, 'KG');
+        const wKg = convertWeight(wRaw, bmiUnit, 'KG', true);
         const bmi = wKg / ((h / 100) * (h / 100));
         state.bodyMetrics.push({
           id: uid('bm'),
@@ -2343,6 +2528,427 @@ ${JSON.stringify(state)}
         }
       });
     })();
-  </script>
+  
+      // ==================== kg <-> lbs 1:1 UNIT MAP MODAL ====================
+      function renderUnitMapModal() {
+        const pairs = getUnitMapPairs();
+        const modCount = Object.keys(state.settings.unitMapOverrides || {}).length + (state.settings.customUnitPairs || []).length;
+        const summaryEl = document.getElementById('settingsUnitMapSummary');
+        if (summaryEl) {
+          summaryEl.textContent = modCount > 0
+            ? `헬스장 통상 1:1 무게 기준 적용 중 · 사용자 수정/추가 ${modCount}건`
+            : '헬스장 통상 1:1 무게 기준 적용 중 · 필요한 수치만 개별 수정 가능';
+        }
+        const listEl = document.getElementById('unitMapList');
+        if (!listEl) return;
+        listEl.innerHTML = pairs.map(p => `
+          <div class="flex items-center gap-1.5 p-2 rounded-xl border ${p.isModified ? 'border-teal-300 bg-teal-50/40' : 'border-slate-200 bg-white'}" data-pair-row="${p.id}">
+            <input type="number" step="0.5" value="${p.kg}" data-pair-kg="${p.id}" class="w-20 px-2 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-right" />
+            <span class="text-[11px] font-semibold text-slate-500">kg</span>
+            <span class="text-xs text-slate-400 px-0.5">↔</span>
+            <input type="number" step="1" value="${p.lbs}" data-pair-lbs="${p.id}" class="w-20 px-2 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-right" />
+            <span class="text-[11px] font-semibold text-slate-500">lbs</span>
+            <div class="ml-auto flex items-center gap-1">
+              <button data-save-pair="${p.id}" class="px-2 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold transition">저장</button>
+              ${p.isDefault && p.isModified ? `<button data-reset-pair="${p.id}" class="px-1.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-medium" title="기본값으로 되돌리기">초기화</button>` : ''}
+              ${!p.isDefault ? `<button data-del-pair="${p.id}" class="p-1 text-slate-400 hover:text-red-600" title="삭제"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+            </div>
+          </div>
+        `).join('');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function openUnitMapModal() {
+        renderUnitMapModal();
+        openModal('modalUnitMap');
+      }
+
+      document.getElementById('btnOpenUnitMapFromHeader').addEventListener('click', openUnitMapModal);
+      document.getElementById('btnOpenUnitMapFromSettings').addEventListener('click', openUnitMapModal);
+
+      document.getElementById('quickConvKg').addEventListener('input', e => {
+        const v = parseFloat(e.target.value);
+        const lbsEl = document.getElementById('quickConvLbs');
+        const badge = document.getElementById('unitQuickBadge');
+        if (!v || v <= 0) { lbsEl.value = ''; badge.textContent = '숫자를 입력하면 자동 변환됩니다'; return; }
+        const res = convertWeightWithMeta(v, 'KG', 'LBS');
+        lbsEl.value = res.value;
+        badge.textContent = res.matched ? '1:1 매칭표 기준' : '통상 반올림 근사값';
+      });
+      document.getElementById('quickConvLbs').addEventListener('input', e => {
+        const v = parseFloat(e.target.value);
+        const kgEl = document.getElementById('quickConvKg');
+        const badge = document.getElementById('unitQuickBadge');
+        if (!v || v <= 0) { kgEl.value = ''; badge.textContent = '숫자를 입력하면 자동 변환됩니다'; return; }
+        const res = convertWeightWithMeta(v, 'LBS', 'KG');
+        kgEl.value = res.value;
+        badge.textContent = res.matched ? '1:1 매칭표 기준' : '통상 반올림 근사값';
+      });
+
+      document.getElementById('btnAddUnitPair').addEventListener('click', () => {
+        const kg = parseFloat(document.getElementById('newPairKg').value);
+        const lbs = parseFloat(document.getElementById('newPairLbs').value);
+        if (!kg || kg <= 0 || !lbs || lbs <= 0) { showToast('kg와 lbs 수치를 모두 입력해 주세요.'); return; }
+        state.settings.customUnitPairs = state.settings.customUnitPairs || [];
+        state.settings.customUnitPairs.push({ id: uid('umap'), kg, lbs });
+        document.getElementById('newPairKg').value = '';
+        document.getElementById('newPairLbs').value = '';
+        saveState(true); renderAll(); renderUnitMapModal();
+        showToast(`${kg}kg ↔ ${lbs}lbs 매칭을 추가했습니다.`);
+      });
+
+      document.getElementById('unitMapList').addEventListener('click', e => {
+        const saveBtn = e.target.closest('[data-save-pair]');
+        if (saveBtn) {
+          const id = saveBtn.dataset.savePair;
+          const kg = parseFloat(document.querySelector(`[data-pair-kg="${id}"]`).value);
+          const lbs = parseFloat(document.querySelector(`[data-pair-lbs="${id}"]`).value);
+          if (!kg || kg <= 0 || !lbs || lbs <= 0) { showToast('올바른 양수 값을 입력해 주세요.'); return; }
+          const isDef = DEFAULT_UNIT_MAP.some(p => p.id === id);
+          if (isDef) {
+            state.settings.unitMapOverrides = state.settings.unitMapOverrides || {};
+            state.settings.unitMapOverrides[id] = { kg, lbs };
+          } else {
+            const item = (state.settings.customUnitPairs || []).find(p => p.id === id);
+            if (item) { item.kg = kg; item.lbs = lbs; }
+          }
+          saveState(true); renderAll(); renderUnitMapModal();
+          showToast(`${kg}kg ↔ ${lbs}lbs로 개별 수정했습니다.`);
+          return;
+        }
+        const resetBtn = e.target.closest('[data-reset-pair]');
+        if (resetBtn) {
+          const id = resetBtn.dataset.resetPair;
+          if (state.settings.unitMapOverrides) delete state.settings.unitMapOverrides[id];
+          saveState(true); renderAll(); renderUnitMapModal();
+          showToast('해당 항목을 기본값으로 되돌렸습니다.');
+          return;
+        }
+        const delBtn = e.target.closest('[data-del-pair]');
+        if (delBtn) {
+          const id = delBtn.dataset.delPair;
+          state.settings.customUnitPairs = (state.settings.customUnitPairs || []).filter(p => p.id !== id);
+          saveState(true); renderAll(); renderUnitMapModal();
+          showToast('추가한 매칭 항목을 삭제했습니다.');
+        }
+      });
+
+      document.getElementById('btnResetAllUnitMap').addEventListener('click', () => {
+        state.settings.unitMapOverrides = {};
+        state.settings.customUnitPairs = [];
+        saveState(true); renderAll(); renderUnitMapModal();
+        showToast('변환표를 기본값으로 복원했습니다.');
+      });
+
+      // ==================== NOTEPAD / TEXT IMPORT MODAL ====================
+      const TEXT_IMPORT_AI_PROMPT = [
+        '아래 내가 메모장에 적어둔 운동 기록을 [데일리 헬스기록] 앱에 바로 불러올 수 있는 표준 텍스트 양식으로 변환해 줘.',
+        '',
+        '[변환 규칙]',
+        '1. 날짜 헤더는 반드시 `=== YYYY-MM-DD | 헬스장명 | 오늘 메모 ===` 형식으로 작성 (헬스장명이나 메모가 없으면 생략 가능: `=== YYYY-MM-DD ===`).',
+        '2. 각 운동은 `- 운동명 [부위]: 세트1, 세트2, 세트3` 형식으로 한 줄씩 작성.',
+        '3. [부위]는 반드시 가슴, 등, 하체, 어깨, 팔, 코어, 유산소, 기타 중 하나로 지정.',
+        '4. 근력 세트는 `무게단위×횟수` 형식 (예: `60kg×10`, `110lbs×12`). 실패 지점은 뒤에 ` 실패`, 세트 메모는 `(메모)`로 표기 (예: `70kg×8 실패(보조)`).',
+        '5. 유산소는 `속도km/h×경사도×시간분` 형식 (예: `6.5km/h×10도×30분`, 없는 항목은 생략 가능).',
+        '6. 설명이나 인사말 없이 변환된 텍스트만 코드블록으로 출력해 줘.',
+        '',
+        '[출력 예시]',
+        '=== 2026-08-12 | 강남 스포애니 | 컨디션 좋음 ===',
+        '- 벤치프레스 [가슴]: 60kg×10, 70kg×8, 70kg×7 실패',
+        '- 렛풀다운 [등]: 110lbs×12, 120lbs×10(자극 좋음)',
+        '- 트레드밀 [유산소]: 6.5km/h×10도×30분',
+        '',
+        '[내 메모장 운동 기록]',
+        '(여기에 기존 메모장 내용을 붙여넣으세요)'
+      ].join('\n');
+
+      const TEXT_IMPORT_SAMPLE = [
+        '=== 2026-08-12 | 강남 스포애니 | 컨디션 좋음 ===',
+        '- 벤치프레스 [가슴]: 60kg×10, 70kg×8, 70kg×7 실패',
+        '- 렛풀다운 [등]: 110lbs×12, 120lbs×10(자극 좋음)',
+        '- 트레드밀 [유산소]: 6.5km/h×10도×30분'
+      ].join('\n');
+
+      const BODY_PART_KO_TO_KEY = {
+        '가슴': 'CHEST', '등': 'BACK', '하체': 'LEGS', '어깨': 'SHOULDERS',
+        '팔': 'ARMS', '코어': 'CORE', '복근': 'CORE', '유산소': 'CARDIO', '기타': 'ETC'
+      };
+
+      let parsedImportResult = null;
+
+      function normalizeDateHeader(line) {
+        const clean = line.replace(/^=+\s*|\s*=+$/g, '').trim();
+        const m = clean.match(/^\[?(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})\]?(.*)$/);
+        if (!m) return null;
+        const y = m[1], mo = m[2].padStart(2, '0'), d = m[3].padStart(2, '0');
+        const rest = (m[4] || '').trim();
+        let gymName = '', memo = '';
+        if (rest.includes('|')) {
+          const parts = rest.split('|').map(s => s.trim()).filter(Boolean);
+          if (parts[0]) gymName = parts[0].replace(/^장소:\s*/i, '');
+          if (parts[1]) memo = parts.slice(1).join(' | ').replace(/^메모:\s*/i, '');
+        } else if (rest) {
+          const cleanedRest = rest.replace(/^\([월화수목금토일]\)\s*/, '').trim();
+          if (cleanedRest) gymName = cleanedRest;
+        }
+        return { dateIso: `${y}-${mo}-${d}`, gymName, memo };
+      }
+
+      function parseWorkoutTextImport(rawText) {
+        const lines = String(rawText || '').split(/\r?\n/);
+        const days = [];
+        const warnings = [];
+        let curDay = null;
+        const defaultUnit = state.settings.displayUnit || 'KG';
+
+        lines.forEach((rawLine, idx) => {
+          const line = rawLine.trim();
+          if (!line || line.startsWith('#') || line.startsWith('```')) return;
+          if (line.startsWith('[') && line.endsWith(']') && !line.match(/^\[\d{4}/)) return;
+
+          const dateHdr = normalizeDateHeader(line);
+          if (dateHdr) {
+            curDay = { dateIso: dateHdr.dateIso, gymName: dateHdr.gymName, memo: dateHdr.memo, entries: [] };
+            days.push(curDay);
+            return;
+          }
+
+          if (!curDay) {
+            warnings.push(`${idx + 1}행: 날짜 헤더(=== YYYY-MM-DD ===)가 먼저 필요합니다 → "${line.slice(0, 35)}"`);
+            return;
+          }
+
+          // Parse exercise line: "- 벤치프레스 [가슴]: 60kg×10, 70kg×8 실패(메모)"
+          const exMatch = line.match(/^[-*•]?\s*([^:\[]+?)(?:\s*\[([^\]]+)\])?\s*:\s*(.+)$/);
+          if (!exMatch) {
+            warnings.push(`${idx + 1}행: 형식을 인식하지 못했습니다 → "${line.slice(0, 40)}"`);
+            return;
+          }
+
+          const exName = exMatch[1].trim();
+          const partKo = (exMatch[2] || '').trim();
+          const bodyPart = BODY_PART_KO_TO_KEY[partKo] || null;
+          const setsRaw = exMatch[3].split(',').map(s => s.trim()).filter(Boolean);
+          const parsedSets = [];
+
+          setsRaw.forEach(token => {
+            let t = token;
+            let memo = '';
+            const memoM = t.match(/\(([^)]+)\)\s*$/);
+            if (memoM) {
+              memo = memoM[1].trim();
+              t = t.slice(0, memoM.index).trim();
+            }
+            let isFailure = false;
+            if (/(실패|\bF\b)$/i.test(t)) {
+              isFailure = true;
+              t = t.replace(/(실패|\bF\b)$/i, '').trim();
+            }
+
+            // Cardio pattern: km/h, 도, 분
+            if (bodyPart === 'CARDIO' || /km\/h|도|분/i.test(t)) {
+              const spd = t.match(/(\d+(?:\.\d+)?)\s*km\/h/i);
+              const inc = t.match(/(\d+(?:\.\d+)?)\s*도/);
+              const dur = t.match(/(\d+(?:\.\d+)?)\s*분/);
+              if (spd || inc || dur) {
+                parsedSets.push({
+                  isCardio: true,
+                  speedKmh: spd ? parseFloat(spd[1]) : 0,
+                  inclineDegrees: inc ? parseFloat(inc[1]) : 0,
+                  durationMinutes: dur ? parseFloat(dur[1]) : 0,
+                  memo
+                });
+                return;
+              }
+            }
+
+            // Strength pattern with optional set count: 60kg×10×3 or 60kg×10
+            const strM = t.match(/^(\d+(?:\.\d+)?)\s*(kg|lbs|lb)?\s*[×xX*]\s*(\d+)(?:\s*[×xX*]\s*(\d+)\s*세트?)?$/i);
+            if (strM) {
+              const weight = parseFloat(strM[1]);
+              const uRaw = (strM[2] || defaultUnit).toUpperCase();
+              const unit = uRaw.startsWith('LB') ? 'LBS' : 'KG';
+              const reps = parseInt(strM[3], 10);
+              const repeat = strM[4] ? Math.min(20, Math.max(1, parseInt(strM[4], 10))) : 1;
+              for (let r = 0; r < repeat; r++) {
+                parsedSets.push({ isCardio: false, weight, unit, reps, isFailure, memo });
+              }
+              return;
+            }
+
+            // Bodyweight reps only: e.g. 15회 or 맨몸×15
+            const bwM = t.match(/^(?:맨몸\s*[×xX*]\s*)?(\d+)\s*회?$/);
+            if (bwM) {
+              parsedSets.push({ isCardio: false, weight: 0, unit: defaultUnit, reps: parseInt(bwM[1], 10), isFailure, memo });
+              return;
+            }
+
+            warnings.push(`${idx + 1}행(${exName}): 세트 형식 미인식 → "${token}"`);
+          });
+
+          if (parsedSets.length > 0) {
+            curDay.entries.push({ exName, bodyPart, sets: parsedSets });
+          }
+        });
+
+        const validDays = days.filter(d => d.entries.length > 0);
+        const totalSets = validDays.reduce((acc, d) => acc + d.entries.reduce((a, e) => a + e.sets.length, 0), 0);
+        return { days: validDays, totalSets, warnings };
+      }
+
+      function findOrMatchExercise(exName, bodyPart, isCardio) {
+        const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+        const target = norm(exName);
+        let ex = activeExercises().find(e => norm(e.name) === target);
+        if (!ex) {
+          ex = {
+            id: uid('ex'),
+            name: exName.trim(),
+            bodyPart: bodyPart || (isCardio ? 'CARDIO' : 'ETC'),
+            type: (bodyPart === 'CARDIO' || isCardio) ? 'CARDIO' : 'WEIGHT_REPS',
+            defaultUnit: state.settings.displayUnit || 'KG',
+            updatedAt: Date.now(),
+            isDeleted: false
+          };
+          state.exercises.push(ex);
+        }
+        return ex;
+      }
+
+      function findOrCreateGym(gymName) {
+        if (!gymName) return null;
+        const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+        const target = norm(gymName);
+        let g = activeGyms().find(x => norm(x.name) === target);
+        if (!g) {
+          g = { id: uid('gym'), name: gymName.trim(), updatedAt: Date.now(), isDeleted: false };
+          state.gyms.push(g);
+        }
+        return g;
+      }
+
+      document.getElementById('btnOpenTextImportFromSettings').addEventListener('click', () => {
+        parsedImportResult = null;
+        document.getElementById('textImportPreviewBox').classList.add('hidden');
+        document.getElementById('btnApplyTextImport').disabled = true;
+        openModal('modalTextImport');
+      });
+
+      document.getElementById('btnCopyImportPrompt').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(TEXT_IMPORT_AI_PROMPT);
+          showToast('AI 변환 프롬프트를 복사했습니다. AI에 메모장 내용과 함께 붙여넣으세요!');
+        } catch (e) {
+          showToast('복사에 실패했습니다. 브라우저 권한을 확인해 주세요.');
+        }
+      });
+
+      document.getElementById('btnFillImportSample').addEventListener('click', () => {
+        document.getElementById('textImportInput').value = TEXT_IMPORT_SAMPLE;
+        document.getElementById('btnPreviewTextImport').click();
+      });
+
+      document.getElementById('inputImportTxtFile').addEventListener('change', async e => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        try {
+          const content = await f.text();
+          document.getElementById('textImportInput').value = content;
+          document.getElementById('btnPreviewTextImport').click();
+        } catch (err) {
+          showToast('텍스트 파일을 읽지 못했습니다.');
+        }
+        e.target.value = '';
+      });
+
+      document.getElementById('btnPreviewTextImport').addEventListener('click', () => {
+        const raw = document.getElementById('textImportInput').value;
+        const res = parseWorkoutTextImport(raw);
+        parsedImportResult = res;
+        const box = document.getElementById('textImportPreviewBox');
+        box.classList.remove('hidden');
+
+        if (!res.days.length) {
+          box.innerHTML = `<p class="font-bold text-red-600">인식된 운동 기록이 없습니다.</p>` +
+            (res.warnings.length ? `<ul class="list-disc pl-4 text-slate-600 space-y-0.5">${res.warnings.slice(0, 5).map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>` : '');
+          document.getElementById('btnApplyTextImport').disabled = true;
+          return;
+        }
+
+        const sampleDates = res.days.slice(0, 4).map(d =>
+          `<li class="text-slate-700"><strong>${d.dateIso}</strong>${d.gymName ? ' · ' + escapeHtml(d.gymName) : ''} — ${d.entries.map(e => `${escapeHtml(e.exName)}(${e.sets.length})`).join(', ')}</li>`
+        ).join('');
+
+        box.innerHTML = `
+          <p class="font-bold text-teal-800">분석 완료: 총 ${res.days.length}일 · ${res.totalSets}세트 감지됨</p>
+          <ul class="list-disc pl-4 space-y-0.5">${sampleDates}${res.days.length > 4 ? `<li class="text-slate-500">외 ${res.days.length - 4}일 더 있음</li>` : ''}</ul>
+          ${res.warnings.length ? `<p class="text-amber-700 font-semibold pt-1">주의 (${res.warnings.length}건 미인식):</p><ul class="list-disc pl-4 text-amber-700 space-y-0.5">${res.warnings.slice(0, 4).map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>` : ''}
+        `;
+        document.getElementById('btnApplyTextImport').disabled = false;
+      });
+
+      document.getElementById('btnApplyTextImport').addEventListener('click', () => {
+        if (!parsedImportResult || !parsedImportResult.days.length) return;
+        const mode = document.querySelector('input[name="textImportMode"]:checked')?.value || 'APPEND';
+        const now = Date.now();
+        let addedSets = 0;
+
+        parsedImportResult.days.forEach(d => {
+          const sess = getOrCreateSession(d.dateIso);
+          if (d.gymName) {
+            const gym = findOrCreateGym(d.gymName);
+            if (gym) sess.gymId = gym.id;
+          }
+          if (d.memo) {
+            sess.memo = mode === 'REPLACE_DATE' || !sess.memo ? d.memo : (sess.memo.includes(d.memo) ? sess.memo : `${sess.memo} / ${d.memo}`);
+          }
+          sess.updatedAt = now;
+
+          if (mode === 'REPLACE_DATE') {
+            state.sets.forEach(s => {
+              if (s.sessionId === sess.id && !s.isDeleted) { s.isDeleted = true; s.updatedAt = now; }
+            });
+          }
+
+          let maxOrder = state.sets.filter(s => s.sessionId === sess.id && !s.isDeleted).reduce((m, s) => Math.max(m, s.orderIndex || 0), 0);
+
+          d.entries.forEach(entry => {
+            const hasCardio = entry.sets.some(s => s.isCardio);
+            const ex = findOrMatchExercise(entry.exName, entry.bodyPart, hasCardio);
+            entry.sets.forEach(st => {
+              maxOrder += 1;
+              state.sets.push({
+                id: uid('set'),
+                sessionId: sess.id,
+                exerciseId: ex.id,
+                orderIndex: maxOrder,
+                weight: st.isCardio ? 0 : (st.weight || 0),
+                unit: st.unit || ex.defaultUnit || 'KG',
+                reps: st.isCardio ? 0 : (st.reps || 0),
+                isFailure: !!st.isFailure,
+                speedKmh: st.isCardio ? (st.speedKmh || 0) : 0,
+                inclineDegrees: st.isCardio ? (st.inclineDegrees || 0) : 0,
+                durationMinutes: st.isCardio ? (st.durationMinutes || 0) : 0,
+                memo: st.memo || '',
+                updatedAt: now,
+                isDeleted: false
+              });
+              addedSets += 1;
+            });
+          });
+        });
+
+        const latestDate = parsedImportResult.days.map(d => d.dateIso).sort().pop();
+        if (latestDate) selectedDateIso = latestDate;
+        saveState(true);
+        renderAll();
+        document.getElementById('modalTextImport').classList.add('hidden');
+        document.getElementById('textImportInput').value = '';
+        parsedImportResult = null;
+        showToast(`${latestDate} 등 총 ${addedSets}세트를 불러와 반영했습니다!`);
+      });
+
+      renderUnitMapModal();
+</script>
 </body>
 </html>
