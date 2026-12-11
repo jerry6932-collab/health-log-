@@ -1308,6 +1308,39 @@
       // ---------------------------------------------------------------
       // TAB 2: EXERCISE CATALOG RENDER
       // ---------------------------------------------------------------
+      function sortExercisesList(list) {
+        const sortBy = state.settings.exerciseSortBy || 'NAME';
+        const dir = (state.settings.exerciseSortDir || 'ASC') === 'ASC' ? 1 : -1;
+        const idxMap = new Map(state.exercises.map((e, i) => [e.id, i]));
+        let freqMap = null, recentMap = null;
+        if (sortBy === 'FREQ' || sortBy === 'RECENT') {
+          freqMap = {}; recentMap = {};
+          const sessMap = Object.fromEntries(activeSessions().map(s => [s.id, s.dateIso]));
+          activeSets().forEach(s => {
+            freqMap[s.exerciseId] = (freqMap[s.exerciseId] || 0) + 1;
+            const d = sessMap[s.sessionId] || '';
+            if (d && (!recentMap[s.exerciseId] || d > recentMap[s.exerciseId])) recentMap[s.exerciseId] = d;
+          });
+        }
+        return [...list].sort((a, b) => {
+          let cmp = 0;
+          if (sortBy === 'NAME') {
+            cmp = a.name.localeCompare(b.name, 'ko');
+          } else if (sortBy === 'ADDED') {
+            const ta = a.createdAt || a.updatedAt || (idxMap.get(a.id) || 0);
+            const tb = b.createdAt || b.updatedAt || (idxMap.get(b.id) || 0);
+            cmp = ta - tb || ((idxMap.get(a.id) || 0) - (idxMap.get(b.id) || 0));
+          } else if (sortBy === 'RECENT') {
+            const ra = recentMap[a.id] || '';
+            const rb = recentMap[b.id] || '';
+            cmp = ra.localeCompare(rb) || a.name.localeCompare(b.name, 'ko');
+          } else if (sortBy === 'FREQ') {
+            cmp = (freqMap[a.id] || 0) - (freqMap[b.id] || 0) || a.name.localeCompare(b.name, 'ko');
+          }
+          return cmp * dir;
+        });
+      }
+
       function renderExerciseCatalog() {
         const exList = activeExercises();
         const parts = ['ALL', ...Object.keys(BODY_PARTS)];
@@ -2583,59 +2616,7 @@ ${JSON.stringify(state)}
       }
 
       function openUnitMapModal() {
-  
-      function sortExercisesList(list) {
-        const sortBy = state.settings.exerciseSortBy || 'NAME';
-        const dir = (state.settings.exerciseSortDir || 'ASC') === 'ASC' ? 1 : -1;
-        const idxMap = new Map(state.exercises.map((e, i) => [e.id, i]));
-        let freqMap = null, recentMap = null;
-        if (sortBy === 'FREQ' || sortBy === 'RECENT') {
-          freqMap = {}; recentMap = {};
-          const sessMap = Object.fromEntries(activeSessions().map(s => [s.id, s.dateIso]));
-          activeSets().forEach(s => {
-            freqMap[s.exerciseId] = (freqMap[s.exerciseId] || 0) + 1;
-            const d = sessMap[s.sessionId] || '';
-            if (d && (!recentMap[s.exerciseId] || d > recentMap[s.exerciseId])) recentMap[s.exerciseId] = d;
-          });
-        }
-        return [...list].sort((a, b) => {
-          let cmp = 0;
-          if (sortBy === 'NAME') {
-            cmp = a.name.localeCompare(b.name, 'ko');
-          } else if (sortBy === 'ADDED') {
-            const ta = a.createdAt || a.updatedAt || (idxMap.get(a.id) || 0);
-            const tb = b.createdAt || b.updatedAt || (idxMap.get(b.id) || 0);
-            cmp = ta - tb || ((idxMap.get(a.id) || 0) - (idxMap.get(b.id) || 0));
-          } else if (sortBy === 'RECENT') {
-            const ra = recentMap[a.id] || '';
-            const rb = recentMap[b.id] || '';
-            cmp = ra.localeCompare(rb) || a.name.localeCompare(b.name, 'ko');
-          } else if (sortBy === 'FREQ') {
-            cmp = (freqMap[a.id] || 0) - (freqMap[b.id] || 0) || a.name.localeCompare(b.name, 'ko');
-          }
-          return cmp * dir;
-        });
-      }
-
-      document.getElementById('exerciseSortButtons').addEventListener('click', e => {
-        const btn = e.target.closest('[data-ex-sort]');
-        if (!btn) return;
-        const nextSort = btn.dataset.exSort;
-        if (state.settings.exerciseSortBy === nextSort) {
-          state.settings.exerciseSortDir = (state.settings.exerciseSortDir || 'ASC') === 'ASC' ? 'DESC' : 'ASC';
-        } else {
-          state.settings.exerciseSortBy = nextSort;
-          state.settings.exerciseSortDir = (nextSort === 'ADDED' || nextSort === 'RECENT' || nextSort === 'FREQ') ? 'DESC' : 'ASC';
-        }
-        saveState(false); renderExerciseCatalog(); if (window.lucide) lucide.createIcons();
-      });
-
-      document.getElementById('btnToggleExSortDir').addEventListener('click', () => {
-        state.settings.exerciseSortDir = (state.settings.exerciseSortDir || 'ASC') === 'ASC' ? 'DESC' : 'ASC';
-        saveState(false); renderExerciseCatalog(); if (window.lucide) lucide.createIcons();
-      });
-
-      renderUnitMapModal();
+        renderUnitMapModal();
         openModal('modalUnitMap');
       }
 
@@ -3023,6 +3004,24 @@ ${JSON.stringify(state)}
         document.getElementById('textImportInput').value = '';
         parsedImportResult = null;
         showToast(`${latestDate} 등 총 ${addedSets}세트를 불러와 반영했습니다!`);
+      });
+
+      document.getElementById('exerciseSortButtons').addEventListener('click', e => {
+        const btn = e.target.closest('[data-ex-sort]');
+        if (!btn) return;
+        const nextSort = btn.dataset.exSort;
+        if (state.settings.exerciseSortBy === nextSort) {
+          state.settings.exerciseSortDir = (state.settings.exerciseSortDir || 'ASC') === 'ASC' ? 'DESC' : 'ASC';
+        } else {
+          state.settings.exerciseSortBy = nextSort;
+          state.settings.exerciseSortDir = (nextSort === 'ADDED' || nextSort === 'RECENT' || nextSort === 'FREQ') ? 'DESC' : 'ASC';
+        }
+        saveState(false); renderExerciseCatalog(); if (window.lucide) lucide.createIcons();
+      });
+
+      document.getElementById('btnToggleExSortDir').addEventListener('click', () => {
+        state.settings.exerciseSortDir = (state.settings.exerciseSortDir || 'ASC') === 'ASC' ? 'DESC' : 'ASC';
+        saveState(false); renderExerciseCatalog(); if (window.lucide) lucide.createIcons();
       });
 
       renderUnitMapModal();
