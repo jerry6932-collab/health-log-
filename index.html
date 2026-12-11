@@ -132,6 +132,18 @@
       </div>
 
       <div id="bodyPartFilterRow" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div id="exerciseSortButtons" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button data-ex-sort="NAME" class="ex-sort-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">가나다순</button>
+          <button data-ex-sort="ADDED" class="ex-sort-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">추가날짜순</button>
+          <button data-ex-sort="RECENT" class="ex-sort-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">최근운동순</button>
+          <button data-ex-sort="FREQ" class="ex-sort-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">빈도순</button>
+        </div>
+        <button id="btnToggleExSortDir" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 shrink-0 transition">
+          <i id="exSortDirIcon" data-lucide="arrow-up-narrow-wide" class="w-3.5 h-3.5 text-teal-700"></i>
+          <span id="exSortDirLabel">오름차순</span>
+        </button>
+      </div>
       <div id="exerciseCatalogList" class="space-y-2"></div>
     </section>
 
@@ -1305,7 +1317,18 @@
           return `<button data-filter-part="${p}" class="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition ${sel ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}">${label}</button>`;
         }).join('');
 
-        const filtered = catalogPartFilter === 'ALL' ? exList : exList.filter(e => e.bodyPart === catalogPartFilter);
+        const sortBy = state.settings.exerciseSortBy || 'NAME';
+        const sortDir = state.settings.exerciseSortDir || 'ASC';
+        document.querySelectorAll('.ex-sort-btn').forEach(btn => {
+          const active = btn.dataset.exSort === sortBy;
+          btn.className = 'ex-sort-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition ' + (active ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50');
+        });
+        const dirLabel = document.getElementById('exSortDirLabel');
+        const dirIcon = document.getElementById('exSortDirIcon');
+        if (dirLabel) dirLabel.textContent = sortDir === 'ASC' ? '오름차순' : '내림차순';
+        if (dirIcon) dirIcon.setAttribute('data-lucide', sortDir === 'ASC' ? 'arrow-up-narrow-wide' : 'arrow-down-wide-narrow');
+
+        const filtered = sortExercisesList(catalogPartFilter === 'ALL' ? exList : exList.filter(e => e.bodyPart === catalogPartFilter));
         document.getElementById('exerciseCatalogList').innerHTML = filtered.map(ex => `
           <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex items-center justify-between gap-2 shadow-xs">
             <div class="min-w-0">
@@ -1639,7 +1662,7 @@
       }
       function renderPickExerciseList(query) {
         const q = query.trim().toLowerCase();
-        const list = activeExercises().filter(e => !q || e.name.toLowerCase().includes(q) || (BODY_PARTS[e.bodyPart] || '').includes(q));
+        const list = sortExercisesList(activeExercises().filter(e => !q || e.name.toLowerCase().includes(q) || (BODY_PARTS[e.bodyPart] || '').includes(q)));
         document.getElementById('pickExerciseList').innerHTML = list.map(ex => `
           <button data-pick-ex="${ex.id}" class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-50 flex items-center justify-between">
             <div>
@@ -2205,6 +2228,7 @@ ${JSON.stringify(state)}
         state.exercises.push({
           id: uid('ex'),
           name,
+          createdAt: Date.now(),
           type: document.getElementById('selectNewExType').value,
           bodyPart: document.getElementById('selectNewExPart').value,
           defaultUnit: document.getElementById('selectNewExUnit').value,
@@ -2559,7 +2583,59 @@ ${JSON.stringify(state)}
       }
 
       function openUnitMapModal() {
-        renderUnitMapModal();
+  
+      function sortExercisesList(list) {
+        const sortBy = state.settings.exerciseSortBy || 'NAME';
+        const dir = (state.settings.exerciseSortDir || 'ASC') === 'ASC' ? 1 : -1;
+        const idxMap = new Map(state.exercises.map((e, i) => [e.id, i]));
+        let freqMap = null, recentMap = null;
+        if (sortBy === 'FREQ' || sortBy === 'RECENT') {
+          freqMap = {}; recentMap = {};
+          const sessMap = Object.fromEntries(activeSessions().map(s => [s.id, s.dateIso]));
+          activeSets().forEach(s => {
+            freqMap[s.exerciseId] = (freqMap[s.exerciseId] || 0) + 1;
+            const d = sessMap[s.sessionId] || '';
+            if (d && (!recentMap[s.exerciseId] || d > recentMap[s.exerciseId])) recentMap[s.exerciseId] = d;
+          });
+        }
+        return [...list].sort((a, b) => {
+          let cmp = 0;
+          if (sortBy === 'NAME') {
+            cmp = a.name.localeCompare(b.name, 'ko');
+          } else if (sortBy === 'ADDED') {
+            const ta = a.createdAt || a.updatedAt || (idxMap.get(a.id) || 0);
+            const tb = b.createdAt || b.updatedAt || (idxMap.get(b.id) || 0);
+            cmp = ta - tb || ((idxMap.get(a.id) || 0) - (idxMap.get(b.id) || 0));
+          } else if (sortBy === 'RECENT') {
+            const ra = recentMap[a.id] || '';
+            const rb = recentMap[b.id] || '';
+            cmp = ra.localeCompare(rb) || a.name.localeCompare(b.name, 'ko');
+          } else if (sortBy === 'FREQ') {
+            cmp = (freqMap[a.id] || 0) - (freqMap[b.id] || 0) || a.name.localeCompare(b.name, 'ko');
+          }
+          return cmp * dir;
+        });
+      }
+
+      document.getElementById('exerciseSortButtons').addEventListener('click', e => {
+        const btn = e.target.closest('[data-ex-sort]');
+        if (!btn) return;
+        const nextSort = btn.dataset.exSort;
+        if (state.settings.exerciseSortBy === nextSort) {
+          state.settings.exerciseSortDir = (state.settings.exerciseSortDir || 'ASC') === 'ASC' ? 'DESC' : 'ASC';
+        } else {
+          state.settings.exerciseSortBy = nextSort;
+          state.settings.exerciseSortDir = (nextSort === 'ADDED' || nextSort === 'RECENT' || nextSort === 'FREQ') ? 'DESC' : 'ASC';
+        }
+        saveState(false); renderExerciseCatalog(); if (window.lucide) lucide.createIcons();
+      });
+
+      document.getElementById('btnToggleExSortDir').addEventListener('click', () => {
+        state.settings.exerciseSortDir = (state.settings.exerciseSortDir || 'ASC') === 'ASC' ? 'DESC' : 'ASC';
+        saveState(false); renderExerciseCatalog(); if (window.lucide) lucide.createIcons();
+      });
+
+      renderUnitMapModal();
         openModal('modalUnitMap');
       }
 
@@ -2804,6 +2880,7 @@ ${JSON.stringify(state)}
           ex = {
             id: uid('ex'),
             name: exName.trim(),
+            createdAt: Date.now(),
             bodyPart: bodyPart || (isCardio ? 'CARDIO' : 'ETC'),
             type: (bodyPart === 'CARDIO' || isCardio) ? 'CARDIO' : 'WEIGHT_REPS',
             defaultUnit: state.settings.displayUnit || 'KG',
